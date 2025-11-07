@@ -1,25 +1,42 @@
 package org.example.usermanagement.services;
 
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
+import io.jsonwebtoken.Jwts;
+import org.example.usermanagement.dtos.UserDto;
 import org.example.usermanagement.exceptions.UserException;
 import org.example.usermanagement.models.Token;
 import org.example.usermanagement.models.User;
 import org.example.usermanagement.repositories.UserRepository;
 import org.springframework.stereotype.Service;
 
+import javax.crypto.SecretKey;
 import javax.swing.text.html.Option;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
 public class UserServiceImpl implements UserService {
     private UserRepository userRepository;
+    private SecretKey secretKey;
 
-    public UserServiceImpl(UserRepository userRepository) {
+    public UserServiceImpl(UserRepository userRepository, SecretKey secretKey) {
         this.userRepository = userRepository;
+        this.secretKey = secretKey;
     }
 
     @Override
     public Token login(String emailId, String password) throws UserException{
-        return null;
+        if(checkNull(emailId))  throw new UserException("Email Id is required");
+        if(checkNull(password)) throw new UserException("Password is required");
+
+        Map<String, Object> claims = Map.of("emailId", emailId, "expiry", new Date(System.currentTimeMillis() + 1000L * 60), "iss", "mywesite.com");
+
+        return new Token(Jwts.builder().claims(claims)
+                .signWith(secretKey)
+                .compact());
     }
 
     @Override
@@ -44,6 +61,28 @@ public class UserServiceImpl implements UserService {
 
     public boolean checkNull(Object obj) {
         return obj == null;
+    }
+
+    @Override
+    public List<UserDto> getAllUsers(){
+        List<User> users = userRepository.findAll();
+        return users.stream().map(UserDto::fromUser).toList();
+    }
+
+    @Override
+    public Boolean validate(String token){
+        JwtParser parser = Jwts.parser()
+                .verifyWith(secretKey)
+                .build();
+
+        Claims claims = parser.parseSignedClaims(token).getPayload();
+
+        Long expiry = claims.get("expiry", Long.class);
+
+        System.out.println(expiry);
+        System.out.println(System.currentTimeMillis());
+        System.out.println("================");
+        return expiry >= System.currentTimeMillis();
     }
 
 }
