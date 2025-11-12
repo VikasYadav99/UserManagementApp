@@ -1,13 +1,17 @@
 package org.example.usermanagement.services;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
+import org.example.usermanagement.dtos.EmailDto;
 import org.example.usermanagement.dtos.UserDto;
 import org.example.usermanagement.exceptions.UserException;
 import org.example.usermanagement.models.Token;
 import org.example.usermanagement.models.User;
 import org.example.usermanagement.repositories.UserRepository;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -21,10 +25,19 @@ import java.util.Optional;
 public class UserServiceImpl implements UserService {
     private UserRepository userRepository;
     private SecretKey secretKey;
+    private KafkaTemplate<String, String> kafkaTemplate;
+    private ObjectMapper objectMapper;
 
-    public UserServiceImpl(UserRepository userRepository, SecretKey secretKey) {
+    public UserServiceImpl(UserRepository userRepository, SecretKey secretKey, KafkaTemplate<String, String> kafkaTemplate, ObjectMapper objectMapper) {
         this.userRepository = userRepository;
         this.secretKey = secretKey;
+        this.kafkaTemplate = kafkaTemplate;
+        this.objectMapper = objectMapper;
+    }
+
+    private void lodgeEmail(User user) throws JsonProcessingException {
+        EmailDto data = new EmailDto(user.getEmailId(), "Welcome Email", "Hello " + user.getFirstName() + ",\n\t" + "Welcome to our site");
+        kafkaTemplate.send("welcomeEmail", objectMapper.writeValueAsString(data));
     }
 
     @Override
@@ -40,7 +53,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public Boolean signUp(String emailId, String password, String firstName, String lastName) throws UserException {
+    public Boolean signUp(String emailId, String password, String firstName, String lastName) throws UserException, JsonProcessingException {
         if(checkNull(emailId))  throw new UserException("Email Id is required");
         if(checkNull(password)) throw new UserException("Password is required");
         if(checkNull(firstName)) throw new UserException("First Name is required");
@@ -56,6 +69,7 @@ public class UserServiceImpl implements UserService {
         user.setPassword(password);
 
         user = userRepository.save(user);
+        lodgeEmail(user);
         return user != null;
     }
 

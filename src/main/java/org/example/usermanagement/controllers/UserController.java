@@ -1,5 +1,6 @@
 package org.example.usermanagement.controllers;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import org.example.usermanagement.dtos.LoginDto;
 import org.example.usermanagement.dtos.SignUpDto;
 import org.example.usermanagement.dtos.SingUpResponseDto;
@@ -27,7 +28,7 @@ public class UserController {
     }
 
     @PostMapping("/signUp")
-    public SingUpResponseDto signUp(@RequestBody SignUpDto data) throws UserException {
+    public SingUpResponseDto signUp(@RequestBody SignUpDto data) throws UserException, JsonProcessingException {
         SingUpResponseDto response = new SingUpResponseDto();
         Boolean status = userService.signUp(data.getEmailId(), data.getPassword(), data.getFirstName(), data.getLastName());
         response.setStatus(status);
