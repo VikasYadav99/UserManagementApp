@@ -1,10 +1,24 @@
 package org.example.usermanagement.models;
 
-import lombok.AllArgsConstructor;
+import jakarta.persistence.Entity;
 import lombok.Data;
 
 @Data
-@AllArgsConstructor
-public class Token {
-    private String value;
+@Entity
+public class Token extends BaseModel{
+    private String keyString;
+    private String emailId;
+    private Long expiryTime;
+
+    public Token(){}
+
+    public Token(String key){
+        this.keyString = key;
+    }
+
+    public Token(String key, String emailId, Long expiryTime){
+        this.keyString = key;
+        this.emailId = emailId;
+        this.expiryTime = expiryTime;
+    }
 }

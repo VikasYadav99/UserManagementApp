@@ -12,5 +12,5 @@ public interface UserService {
     Token login(String emailId, String password) throws UserException;
     Boolean signUp(String emailId, String password, String firstName, String lastName) throws UserException, JsonProcessingException;
     List<UserDto> getAllUsers() throws UserException;
-    Boolean validate(String token);
+    Boolean validate(String token) throws UserException;
 }

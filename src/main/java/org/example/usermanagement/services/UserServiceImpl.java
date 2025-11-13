@@ -5,12 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
+import org.example.usermanagement.commons.TokenManager;
 import org.example.usermanagement.dtos.EmailDto;
 import org.example.usermanagement.dtos.UserDto;
 import org.example.usermanagement.exceptions.UserException;
 import org.example.usermanagement.models.Token;
 import org.example.usermanagement.models.User;
 import org.example.usermanagement.repositories.UserRepository;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
@@ -27,12 +29,18 @@ public class UserServiceImpl implements UserService {
     private SecretKey secretKey;
     private KafkaTemplate<String, String> kafkaTemplate;
     private ObjectMapper objectMapper;
+    private TokenManager tokenManager;
 
-    public UserServiceImpl(UserRepository userRepository, SecretKey secretKey, KafkaTemplate<String, String> kafkaTemplate, ObjectMapper objectMapper) {
+    public UserServiceImpl(UserRepository userRepository,
+                           SecretKey secretKey,
+                           KafkaTemplate<String, String> kafkaTemplate,
+                           ObjectMapper objectMapper,
+                           @Qualifier("jwtTokenManager") TokenManager tokenManager) {
         this.userRepository = userRepository;
         this.secretKey = secretKey;
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper;
+        this.tokenManager = tokenManager;
     }
 
     private void lodgeEmail(User user) throws JsonProcessingException {
@@ -45,11 +53,12 @@ public class UserServiceImpl implements UserService {
         if(checkNull(emailId))  throw new UserException("Email Id is required");
         if(checkNull(password)) throw new UserException("Password is required");
 
-        Map<String, Object> claims = Map.of("emailId", emailId, "expiry", new Date(System.currentTimeMillis() + 1000L * 60), "iss", "mywesite.com");
+        Optional<User> userOpt = userRepository.findByEmailId(emailId);
 
-        return new Token(Jwts.builder().claims(claims)
-                .signWith(secretKey)
-                .compact());
+        if(!userOpt.isPresent()) throw new UserException("User not found");
+        if(!userOpt.get().getPassword().equals(password)) throw new UserException("Invalid credentials");
+
+        return tokenManager.generateToken(emailId);
     }
 
     @Override
@@ -84,19 +93,8 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public Boolean validate(String token){
-        JwtParser parser = Jwts.parser()
-                .verifyWith(secretKey)
-                .build();
-
-        Claims claims = parser.parseSignedClaims(token).getPayload();
-
-        Long expiry = claims.get("expiry", Long.class);
-
-        System.out.println(expiry);
-        System.out.println(System.currentTimeMillis());
-        System.out.println("================");
-        return expiry >= System.currentTimeMillis();
+    public Boolean validate(String token) throws UserException{
+        return tokenManager.validateToken(token);
     }
 
 }

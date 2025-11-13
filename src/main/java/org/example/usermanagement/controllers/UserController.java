@@ -41,7 +41,7 @@ public class UserController {
     }
 
     @GetMapping("/validate")
-    public Boolean validate(@RequestHeader("Authorization") String token){
+    public Boolean validate(@RequestHeader("Authorization") String token) throws UserException{
         return userService.validate(token);
     }
 }
