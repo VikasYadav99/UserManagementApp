@@ -82,7 +82,7 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordManager.encryptPassword(password));
 
         user = userRepository.save(user);
-//        lodgeEmail(user);
+        lodgeEmail(user);
         return user != null;
     }
 
