@@ -19,7 +19,7 @@ public class JWTTokenManager implements TokenManager{
 
     @Override
     public Token generateToken(String emailId) {
-        Map<String, Object> claims = Map.of("emailId", emailId, "expiry", new Date(System.currentTimeMillis() + 1000L * 60), "iss", "mywesite.com");
+        Map<String, Object> claims = Map.of("emailId", emailId, "expiry", new Date(System.currentTimeMillis() + 1000L * 60 * 1), "iss", "mywesite.com");
 
         return new Token(Jwts.builder().claims(claims)
                 .signWith(secretKey)

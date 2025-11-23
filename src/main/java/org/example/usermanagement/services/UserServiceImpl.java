@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
+import org.example.usermanagement.commons.PasswordManager;
 import org.example.usermanagement.commons.TokenManager;
 import org.example.usermanagement.dtos.EmailDto;
 import org.example.usermanagement.dtos.UserDto;
@@ -17,10 +18,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
-import javax.swing.text.html.Option;
-import java.util.Date;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -30,17 +28,20 @@ public class UserServiceImpl implements UserService {
     private KafkaTemplate<String, String> kafkaTemplate;
     private ObjectMapper objectMapper;
     private TokenManager tokenManager;
+    private PasswordManager passwordManager;
 
     public UserServiceImpl(UserRepository userRepository,
                            SecretKey secretKey,
                            KafkaTemplate<String, String> kafkaTemplate,
                            ObjectMapper objectMapper,
-                           @Qualifier("jwtTokenManager") TokenManager tokenManager) {
+                           @Qualifier("jwtTokenManager") TokenManager tokenManager,
+                           PasswordManager passwordManager) {
         this.userRepository = userRepository;
         this.secretKey = secretKey;
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper;
         this.tokenManager = tokenManager;
+        this.passwordManager = passwordManager;
     }
 
     private void lodgeEmail(User user) throws JsonProcessingException {
@@ -55,8 +56,11 @@ public class UserServiceImpl implements UserService {
 
         Optional<User> userOpt = userRepository.findByEmailId(emailId);
 
-        if(!userOpt.isPresent()) throw new UserException("User not found");
-        if(!userOpt.get().getPassword().equals(password)) throw new UserException("Invalid credentials");
+        if(userOpt.isEmpty())
+            throw new UserException("User not found");
+
+        if(!passwordManager.validatePassword(password, userOpt.get().getPassword()))
+            throw new UserException("Invalid credentials");
 
         return tokenManager.generateToken(emailId);
     }
@@ -75,10 +79,10 @@ public class UserServiceImpl implements UserService {
         user.setEmailId(emailId);
         user.setFirstName(firstName);
         user.setLastName(lastName);
-        user.setPassword(password);
+        user.setPassword(passwordManager.encryptPassword(password));
 
         user = userRepository.save(user);
-        lodgeEmail(user);
+//        lodgeEmail(user);
         return user != null;
     }
 
